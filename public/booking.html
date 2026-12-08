@@ -56,7 +56,7 @@
             <span>1:1 Coaching Drills</span>
             <span class="text-[10px] font-bold bg-amber-400 text-slate-950 px-1.5 py-0.2 rounded-full">Mark 1–5</span>
           </h1>
-          <p class="text-[10px] text-slate-400 font-medium" id="header-schedule-summary">Mon Dec 7 &amp; Thu Dec 10 • 7:30 PM – 8:30 PM • Max 2 Slots Total</p>
+          <p class="text-[10px] text-slate-400 font-medium" id="header-schedule-summary">Mon Dec 7 &amp; Thu Dec 10 • 7:30 PM – 8:30 PM • 2 Coaches / Slot • Max 2 Slots Total</p>
         </div>
       </div>
 
@@ -201,7 +201,7 @@
       bookings: [],
       maxSlotsPerKidPerDay: null,
       maxSlotsPerKid: 2,
-      maxCapacityPerSlot: 1,
+      maxCapacityPerSlot: 2,
       isSubmitting: false,
     };
 
@@ -275,7 +275,7 @@
 
           state.maxSlotsPerKidPerDay = json.data.maxSlotsPerKidPerDay ?? null;
           state.maxSlotsPerKid = json.data.maxSlotsPerKid || 2;
-          state.maxCapacityPerSlot = json.data.maxCapacityPerSlot || 1;
+          state.maxCapacityPerSlot = json.data.maxCapacityPerSlot || 2;
 
           // If current selected kid is no longer allowed, reset to null
           if (state.selectedKid && !state.allowedKids.includes(state.selectedKid)) {
@@ -445,8 +445,9 @@
 
       banner.classList.remove('hidden');
 
+      const cap = state.maxCapacityPerSlot || 2;
       const totalBookings = state.bookings.length;
-      const totalPossible = state.days.length * state.timeSlots.length;
+      const totalPossible = state.days.length * state.timeSlots.length * cap;
       const openSlots = Math.max(0, totalPossible - totalBookings);
 
       // Group bookings by quizzer
@@ -516,7 +517,7 @@
             ${
               bookedChips.length > 0 
                 ? bookedChips.join(' ') 
-                : `<span class="text-xs text-slate-400 italic">No slots booked yet. All ${totalPossible} slots are currently open!</span>`
+                : `<span class="text-xs text-slate-400 italic">No slots booked yet. All ${totalPossible} spots (${cap} coaches per slot) are currently open!</span>`
             }
           </div>
         </div>
@@ -586,12 +587,13 @@
       const container = document.getElementById('day-switcher-container');
       if (!container) return;
 
-      const totalPossibleAll = state.days.length * state.timeSlots.length;
+      const cap = state.maxCapacityPerSlot || 2;
+      const totalPossibleAll = state.days.length * state.timeSlots.length * cap;
       const tabs = [
         ...state.days.map(d => {
           const dayBookings = state.bookings.filter(b => b.dayId === d.id);
           const bookedCount = dayBookings.length;
-          const totalSlots = state.timeSlots.length;
+          const totalSlots = state.timeSlots.length * cap;
           const isFull = (bookedCount >= totalSlots);
           const isActive = (state.activeDayId === d.id);
 
@@ -640,7 +642,8 @@
       const container = document.getElementById('slots-view-container');
       if (!container) return;
 
-      const slotsPerDay = state.timeSlots.length;
+      const cap = state.maxCapacityPerSlot || 2;
+      const spotsPerDay = state.timeSlots.length * cap;
 
       if (state.activeDayId === 'all') {
         // Render all days stacked
@@ -652,11 +655,11 @@
               <div class="flex items-center justify-between px-1">
                 <h3 class="text-xs font-black text-slate-700 uppercase tracking-wider flex items-center gap-2">
                   <span>📅 ${day.displayDate}</span>
-                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${dayBookings.length >= slotsPerDay ? 'bg-rose-100 text-rose-800' : 'bg-slate-200 text-slate-800'}">
-                    ${dayBookings.length}/${slotsPerDay} Booked
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${dayBookings.length >= spotsPerDay ? 'bg-rose-100 text-rose-800' : 'bg-slate-200 text-slate-800'}">
+                    ${dayBookings.length}/${spotsPerDay} Booked
                   </span>
                 </h3>
-                <span class="text-[11px] text-slate-400 font-medium">${day.timeRange} • Max ${state.maxSlotsPerKid} Slots Total</span>
+                <span class="text-[11px] text-slate-400 font-medium">${day.timeRange} • ${cap} Coaches/Slot • Max ${state.maxSlotsPerKid} Slots Total</span>
               </div>
               <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                 ${buildSlotsHtmlForDay(day)}
@@ -675,11 +678,11 @@
             <div class="flex items-center justify-between px-1">
               <h3 class="text-xs font-black text-slate-700 uppercase tracking-wider flex items-center gap-2" id="active-day-heading">
                 <span>📅 ${day.displayDate}</span>
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${dayBookings.length >= slotsPerDay ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}">
-                  ${dayBookings.length}/${slotsPerDay} Booked
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${dayBookings.length >= spotsPerDay ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}">
+                  ${dayBookings.length}/${spotsPerDay} Booked
                 </span>
               </h3>
-              <span class="text-[11px] text-slate-400 font-medium">${day.timeRange} • Max ${state.maxSlotsPerKid} Slots Total</span>
+              <span class="text-[11px] text-slate-400 font-medium">${day.timeRange} • ${cap} Coaches/Slot • Max ${state.maxSlotsPerKid} Slots Total</span>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5" id="slots-grid">
               ${buildSlotsHtmlForDay(day)}
@@ -691,6 +694,7 @@
 
     // Build slot cards HTML for a specific day
     function buildSlotsHtmlForDay(day) {
+      const cap = state.maxCapacityPerSlot || 2;
       const dayBookings = state.bookings.filter(b => b.dayId === day.id);
       const activeKidTotalBooked = state.selectedKid
         ? state.bookings.filter(b => b.kidName.toLowerCase() === state.selectedKid.toLowerCase()).length
@@ -703,61 +707,75 @@
 
       state.timeSlots.forEach(slot => {
         const slotBookings = dayBookings.filter(b => b.slotId === slot.id);
-        const booked = slotBookings[0];
-        const isFull = !!booked;
-        const isMyBooking = (state.selectedKid && booked && booked.kidName.toLowerCase() === state.selectedKid.toLowerCase());
+        const bookedCount = slotBookings.length;
+        const spotsLeft = Math.max(0, cap - bookedCount);
+        const isFull = bookedCount >= cap;
+        const myBooking = state.selectedKid
+          ? slotBookings.find(b => b.kidName.toLowerCase() === state.selectedKid.toLowerCase())
+          : null;
+        const isMyBooking = !!myBooking;
 
         let cardBg = 'bg-white border-slate-200 hover:border-emerald-300';
-        let capacityBadge = `<span class="bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-black px-2 py-0.5 rounded-full">🟢 Open Slot</span>`;
+        let capacityBadge = `<span class="bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-black px-2 py-0.5 rounded-full">🟢 ${spotsLeft} Spots Open (0/${cap})</span>`;
 
-        if (isFull) {
+        if (bookedCount > 0 && !isFull) {
+          cardBg = 'bg-white border-amber-200 hover:border-emerald-300';
+          capacityBadge = `<span class="bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-black px-2 py-0.5 rounded-full">🟡 ${spotsLeft} Spot Left (${bookedCount}/${cap})</span>`;
+        } else if (isFull) {
           cardBg = 'bg-slate-50/90 border-slate-300';
-          capacityBadge = `<span class="bg-slate-200 text-slate-700 border border-slate-300 text-[10px] font-bold px-2 py-0.5 rounded-full">🔴 Booked</span>`;
+          capacityBadge = `<span class="bg-slate-200 text-slate-700 border border-slate-300 text-[10px] font-bold px-2 py-0.5 rounded-full">🔴 Full (${bookedCount}/${cap})</span>`;
         }
 
         if (isMyBooking) {
           cardBg = 'bg-emerald-50/70 border-2 border-emerald-500 shadow-xs ring-1 ring-emerald-400/30';
-          capacityBadge = `<span class="bg-emerald-600 text-white border border-emerald-600 text-[10px] font-black px-2 py-0.5 rounded-full">⭐ Your Booking</span>`;
+          capacityBadge = `<span class="bg-emerald-600 text-white border border-emerald-600 text-[10px] font-black px-2 py-0.5 rounded-full">⭐ Your Booking (${bookedCount}/${cap})</span>`;
         }
 
-        // Quizzer display row
-        let quizzerRowHtml = '';
-        if (isFull) {
-          const color = KID_COLORS[booked.kidName] || { bg: 'bg-slate-100 text-slate-700 border-slate-300', dot: 'bg-slate-500' };
-          quizzerRowHtml = `
-            <div class="my-2 p-2 rounded-xl bg-white border border-slate-200 flex items-center justify-between">
-              <div class="flex items-center gap-2">
-                <div class="w-7 h-7 rounded-full flex items-center justify-center font-black text-xs border ${color.bg}">
-                  ${booked.kidName.charAt(0)}
-                </div>
-                <div>
-                  <div class="text-xs font-black text-slate-900 leading-tight flex items-center gap-1.5">
-                    <span>👤 ${booked.kidName}</span>
-                    ${isMyBooking ? '<span class="text-[10px] bg-emerald-600 text-white px-1.5 py-0.2 rounded-full font-bold">You</span>' : ''}
+        // Quizzer / Coach spot rows (1 row per coach capacity)
+        let quizzerRowHtml = '<div class="my-2 space-y-1.5">';
+        for (let i = 0; i < cap; i++) {
+          const b = slotBookings[i];
+          const coachLabel = `Coach ${i + 1}`;
+          if (b) {
+            const isRowMe = !!(state.selectedKid && b.kidName.toLowerCase() === state.selectedKid.toLowerCase());
+            const color = KID_COLORS[b.kidName] || { bg: 'bg-slate-100 text-slate-700 border-slate-300', dot: 'bg-slate-500' };
+            quizzerRowHtml += `
+              <div class="p-2 rounded-xl ${isRowMe ? 'bg-emerald-50 border-emerald-300' : 'bg-white border-slate-200'} border flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <div class="w-7 h-7 rounded-full flex items-center justify-center font-black text-xs border ${color.bg}">
+                    ${b.kidName.charAt(0)}
                   </div>
-                  <div class="text-[10px] text-slate-500 font-medium">
-                    1:1 Coaching Drill
+                  <div>
+                    <div class="text-xs font-black text-slate-900 leading-tight flex items-center gap-1.5">
+                      <span>👤 ${b.kidName}</span>
+                      ${isRowMe ? '<span class="text-[10px] bg-emerald-600 text-white px-1.5 py-0.2 rounded-full font-bold">You</span>' : ''}
+                    </div>
+                    <div class="text-[10px] text-slate-500 font-medium">
+                      ${coachLabel} • 1:1 Coaching Drill
+                    </div>
                   </div>
                 </div>
+                <span class="text-[10px] font-bold text-slate-400">15 min</span>
               </div>
-              <span class="text-[10px] font-bold text-slate-400">15 min</span>
-            </div>
-          `;
-        } else {
-          quizzerRowHtml = `
-            <div class="my-2 p-2 rounded-xl bg-slate-50/70 border border-dashed border-slate-200 flex items-center justify-between text-slate-500">
-              <div class="flex items-center gap-2">
-                <div class="w-7 h-7 rounded-full flex items-center justify-center font-bold text-xs bg-slate-100 text-slate-400 border border-slate-200">
-                  +
+            `;
+          } else {
+            quizzerRowHtml += `
+              <div class="p-2 rounded-xl bg-slate-50/70 border border-dashed border-slate-200 flex items-center justify-between text-slate-500">
+                <div class="flex items-center gap-2">
+                  <div class="w-7 h-7 rounded-full flex items-center justify-center font-bold text-xs bg-slate-100 text-slate-400 border border-slate-200">
+                    +
+                  </div>
+                  <div>
+                    <div class="text-xs font-medium text-slate-500">Open for booking</div>
+                    <div class="text-[10px] text-slate-400 font-medium">${coachLabel}</div>
+                  </div>
                 </div>
-                <div class="text-xs font-medium text-slate-500">
-                  Open for booking
-                </div>
+                <span class="text-[10px] font-bold text-emerald-600">Available</span>
               </div>
-              <span class="text-[10px] font-bold text-emerald-600">Available</span>
-            </div>
-          `;
+            `;
+          }
         }
+        quizzerRowHtml += '</div>';
 
         // Action button logic
         let actionBtn = '';
@@ -765,7 +783,7 @@
           actionBtn = `
             <button 
               type="button"
-              onclick="cancelBooking('${booked.id}')" 
+              onclick="cancelBooking('${myBooking.id}')" 
               class="w-full text-xs font-black py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-1"
             >
               <span>✕</span>
@@ -773,6 +791,7 @@
             </button>
           `;
         } else if (isFull) {
+          const bookedNames = slotBookings.map(b => b.kidName).join(' & ');
           actionBtn = `
             <button 
               type="button"
@@ -780,7 +799,7 @@
               class="w-full text-xs font-bold py-2 px-3 rounded-xl bg-slate-200/80 text-slate-600 border border-slate-300 cursor-not-allowed flex items-center justify-center gap-1"
             >
               <span>🔒</span>
-              <span>Booked by ${booked.kidName}</span>
+              <span>Full (${bookedNames})</span>
             </button>
           `;
         } else if (!state.selectedKid) {
@@ -825,7 +844,7 @@
               class="w-full text-xs font-black py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-1"
             >
               <span>⚡</span>
-              <span>Book Slot for ${state.selectedKid}</span>
+              <span>${bookedCount > 0 ? `Book Remaining Spot for ${state.selectedKid}` : `Book Slot for ${state.selectedKid}`}</span>
             </button>
           `;
         }

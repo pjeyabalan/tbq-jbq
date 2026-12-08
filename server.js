@@ -640,7 +640,7 @@ const DEFAULT_BOOKING_DATA = {
   ],
   maxSlotsPerKidPerDay: null, // No per-day cap: kids can book up to 2 slots total irrespective of days
   maxSlotsPerKid: 2, // Max 2 slots total across all days
-  maxCapacityPerSlot: 1, // Single booking per slot (true 1:1 coaching)
+  maxCapacityPerSlot: 2, // Up to 2 bookings per slot (2 coaches available)
   days: [
     {
       id: '2026-12-07',
@@ -3169,12 +3169,12 @@ app.post('/api/bookings/book', async (req, res) => {
     }
   }
 
-  // Check slot capacity (max 1 quizzer per slot, true 1:1)
+  // Check slot capacity (up to maxCapacityPerSlot quizzers per slot, e.g. 2 coaches)
   const slotBookings = bookingData.bookings.filter(b => b.dayId === dayId && b.slotId === slotId);
   if (slotBookings.length >= bookingData.maxCapacityPerSlot) {
     return res.status(400).json({ 
       success: false, 
-      error: `This slot is already booked. Please choose another open time slot.` 
+      error: `This slot is full (${slotBookings.length}/${bookingData.maxCapacityPerSlot} booked). Please choose another open time slot.` 
     });
   }
 
