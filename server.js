@@ -638,63 +638,32 @@ const DEFAULT_BOOKING_DATA = {
     'Jade',
     'Prakash'
   ],
-  maxSlotsPerKidPerDay: 1, // 1 slot per student per day
-  maxSlotsPerKid: 3, // up to 1 slot per day across all days
+  maxSlotsPerKidPerDay: null, // No per-day cap: kids can book up to 2 slots total irrespective of days
+  maxSlotsPerKid: 2, // Max 2 slots total across all days
   maxCapacityPerSlot: 1, // Single booking per slot (true 1:1 coaching)
   days: [
     {
-      id: '2026-11-03',
-      date: '2026-11-03',
-      dayOfWeek: 'Tuesday',
-      displayDate: 'Tuesday, Nov 3, 2026',
-      timeRange: '6:30 PM – 8:00 PM'
+      id: '2026-12-07',
+      date: '2026-12-07',
+      dayOfWeek: 'Monday',
+      displayDate: 'Monday, Dec 7, 2026',
+      timeRange: '7:30 PM – 8:30 PM'
     },
     {
-      id: '2026-11-04',
-      date: '2026-11-04',
-      dayOfWeek: 'Wednesday',
-      displayDate: 'Wednesday, Nov 4, 2026',
-      timeRange: '6:30 PM – 8:00 PM'
-    },
-    {
-      id: '2026-11-05',
-      date: '2026-11-05',
+      id: '2026-12-10',
+      date: '2026-12-10',
       dayOfWeek: 'Thursday',
-      displayDate: 'Thursday, Nov 5, 2026',
-      timeRange: '6:30 PM – 8:00 PM'
+      displayDate: 'Thursday, Dec 10, 2026',
+      timeRange: '7:30 PM – 8:30 PM'
     }
   ],
   timeSlots: [
-    { id: '18:30', start: '6:30 PM', end: '6:45 PM', label: '6:30 PM – 6:45 PM' },
-    { id: '18:45', start: '6:45 PM', end: '7:00 PM', label: '6:45 PM – 7:00 PM' },
-    { id: '19:00', start: '7:00 PM', end: '7:15 PM', label: '7:00 PM – 7:15 PM' },
-    { id: '19:15', start: '7:15 PM', end: '7:30 PM', label: '7:15 PM – 7:30 PM' },
     { id: '19:30', start: '7:30 PM', end: '7:45 PM', label: '7:30 PM – 7:45 PM' },
-    { id: '19:45', start: '7:45 PM', end: '8:00 PM', label: '7:45 PM – 8:00 PM' }
+    { id: '19:45', start: '7:45 PM', end: '8:00 PM', label: '7:45 PM – 8:00 PM' },
+    { id: '20:00', start: '8:00 PM', end: '8:15 PM', label: '8:00 PM – 8:15 PM' },
+    { id: '20:15', start: '8:15 PM', end: '8:30 PM', label: '8:15 PM – 8:30 PM' }
   ],
-  bookings: [
-    {
-      id: "bk_1793671682278_jjv3au",
-      kidName: "Noah",
-      dayId: "2026-11-03",
-      slotId: "18:30",
-      bookedAt: "2026-11-03T02:08:02.278Z"
-    },
-    {
-      id: "bk_1793671697365_0e1ocd",
-      kidName: "Isabelle",
-      dayId: "2026-11-04",
-      slotId: "18:30",
-      bookedAt: "2026-11-03T02:08:17.365Z"
-    },
-    {
-      id: "bk_1793671692617_iy8rna",
-      kidName: "Noah",
-      dayId: "2026-11-05",
-      slotId: "18:30",
-      bookedAt: "2026-11-03T02:08:12.617Z"
-    }
-  ]
+  bookings: []
 };
 
 let bookingData = JSON.parse(JSON.stringify(DEFAULT_BOOKING_DATA));
@@ -705,7 +674,8 @@ function loadBookingsDataLocal() {
       const data = JSON.parse(fs.readFileSync(BOOKINGS_FILE, 'utf8'));
       if (data && Array.isArray(data.bookings)) {
         const validDayIds = new Set(DEFAULT_BOOKING_DATA.days.map(d => d.id));
-        const activeBookings = (data.bookings || []).filter(b => validDayIds.has(b.dayId));
+        const validSlotIds = new Set(DEFAULT_BOOKING_DATA.timeSlots.map(s => s.id));
+        const activeBookings = (data.bookings || []).filter(b => b && validDayIds.has(b.dayId) && validSlotIds.has(b.slotId));
         bookingData = {
           ...DEFAULT_BOOKING_DATA,
           maxSlotsPerKidPerDay: DEFAULT_BOOKING_DATA.maxSlotsPerKidPerDay,
@@ -714,7 +684,7 @@ function loadBookingsDataLocal() {
           days: DEFAULT_BOOKING_DATA.days,
           timeSlots: DEFAULT_BOOKING_DATA.timeSlots,
           allowedKids: DEFAULT_BOOKING_DATA.allowedKids,
-          bookings: activeBookings.length > 0 ? activeBookings : DEFAULT_BOOKING_DATA.bookings
+          bookings: activeBookings
         };
         saveBookingsDataLocal();
         console.log(`[BOOKINGS] Restored ${bookingData.bookings.length} 1:1 bookings locally.`);
@@ -3169,24 +3139,34 @@ app.post('/api/bookings/book', async (req, res) => {
     return res.status(400).json({ success: false, error: 'Invalid time slot selected.' });
   }
 
-  // Check quizzer daily booking limit (1 slot per day restriction)
-  const kidBookings = bookingData.bookings.filter(b => b.kidName === matchedKid);
-  const kidBookingsToday = kidBookings.filter(b => b.dayId === dayId);
-  const maxPerDay = bookingData.maxSlotsPerKidPerDay || 1;
-  if (kidBookingsToday.length >= maxPerDay) {
-    return res.status(400).json({ 
-      success: false, 
-      error: `${matchedKid} already has a 1:1 session booked for ${matchedDay.dayOfWeek}. Students can book 1 slot per day. You can cancel your slot on this day to change times, or select an open slot on another day.` 
-    });
-  }
-
   // Check if kid already booked this exact slot
+  const kidBookings = bookingData.bookings.filter(b => b.kidName === matchedKid);
   const alreadyInSlot = kidBookings.some(b => b.dayId === dayId && b.slotId === slotId);
   if (alreadyInSlot) {
     return res.status(400).json({ 
       success: false, 
       error: `${matchedKid} is already booked in this time slot.` 
     });
+  }
+
+  // Check quizzer total booking limit across all days (max 2 slots irrespective of days)
+  const maxTotal = bookingData.maxSlotsPerKid || 2;
+  if (kidBookings.length >= maxTotal) {
+    return res.status(400).json({ 
+      success: false, 
+      error: `${matchedKid} has already reached the maximum of ${maxTotal} slots across all days. Cancel an existing slot first to book a different time.` 
+    });
+  }
+
+  // Optional per-day limit (only enforced if explicitly configured)
+  if (bookingData.maxSlotsPerKidPerDay) {
+    const kidBookingsToday = kidBookings.filter(b => b.dayId === dayId);
+    if (kidBookingsToday.length >= bookingData.maxSlotsPerKidPerDay) {
+      return res.status(400).json({ 
+        success: false, 
+        error: `${matchedKid} already has ${bookingData.maxSlotsPerKidPerDay} slot(s) booked for ${matchedDay.dayOfWeek}.` 
+      });
+    }
   }
 
   // Check slot capacity (max 1 quizzer per slot, true 1:1)
@@ -3381,6 +3361,7 @@ async function initStorage() {
       // 4. Restore or seed Bookings Data directly from Database
       const bookingsRes = await dbPool.query(`SELECT value FROM tbq_store WHERE key = 'bookings'`);
       const validDayIds = new Set(DEFAULT_BOOKING_DATA.days.map(d => d.id));
+      const validSlotIds = new Set(DEFAULT_BOOKING_DATA.timeSlots.map(s => s.id));
 
       if (bookingsRes.rows.length > 0 && bookingsRes.rows[0].value) {
         let loadedBookings = bookingsRes.rows[0].value;
@@ -3395,14 +3376,14 @@ async function initStorage() {
           rawBookingsList = loadedBookings.bookings;
         }
 
-        let activeBookings = rawBookingsList.filter(b => b && validDayIds.has(b.dayId));
+        let activeBookings = rawBookingsList.filter(b => b && validDayIds.has(b.dayId) && validSlotIds.has(b.slotId));
 
         // If database has 0 bookings, check if local file has bookings to migrate
         if (activeBookings.length === 0 && fs.existsSync(BOOKINGS_FILE)) {
           try {
             const localData = JSON.parse(fs.readFileSync(BOOKINGS_FILE, 'utf8'));
             if (localData && Array.isArray(localData.bookings) && localData.bookings.length > 0) {
-              const localActive = localData.bookings.filter(b => b && validDayIds.has(b.dayId));
+              const localActive = localData.bookings.filter(b => b && validDayIds.has(b.dayId) && validSlotIds.has(b.slotId));
               if (localActive.length > 0) {
                 activeBookings = localActive;
                 console.log(`[PG] Migrated ${localActive.length} bookings from local file to database.`);
@@ -3430,7 +3411,7 @@ async function initStorage() {
           try {
             const localData = JSON.parse(fs.readFileSync(BOOKINGS_FILE, 'utf8'));
             if (localData && Array.isArray(localData.bookings)) {
-              seedBookings = localData.bookings.filter(b => b && validDayIds.has(b.dayId));
+              seedBookings = localData.bookings.filter(b => b && validDayIds.has(b.dayId) && validSlotIds.has(b.slotId));
             }
           } catch (e) {}
         }

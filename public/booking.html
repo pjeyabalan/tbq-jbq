@@ -56,7 +56,7 @@
             <span>1:1 Coaching Drills</span>
             <span class="text-[10px] font-bold bg-amber-400 text-slate-950 px-1.5 py-0.2 rounded-full">Mark 1–5</span>
           </h1>
-          <p class="text-[10px] text-slate-400 font-medium">Tue Nov 3, Wed Nov 4 & Thu Nov 5 • 6:30 PM – 8:00 PM • 1 Slot / Day</p>
+          <p class="text-[10px] text-slate-400 font-medium" id="header-schedule-summary">Mon Dec 7 &amp; Thu Dec 10 • 7:30 PM – 8:30 PM • Max 2 Slots Total</p>
         </div>
       </div>
 
@@ -136,7 +136,7 @@
             <span class="text-[10px] font-bold bg-emerald-200 text-emerald-900 px-2 py-0.5 rounded-full">Active Quizzer</span>
           </div>
           <p class="text-xs text-emerald-800 font-medium mt-0.5" id="active-quizzer-hint">
-            Tap any open slot below to book your 1:1 session (limit 1 slot per day).
+            Tap any open slot below to book your 1:1 session (max 2 slots total across any day).
           </p>
         </div>
 
@@ -186,27 +186,34 @@
     // State
     const state = {
       selectedKid: null, // Defaults to null: viewing mode / stay outside
-      activeDayId: '2026-11-03',
+      activeDayId: '2026-12-07',
       allowedKids: ['Isabelle', 'Ameil', 'Noah', 'Deewana', 'Hosanna', 'Jade', 'Prakash'],
       days: [
-        { id: '2026-11-03', date: '2026-11-03', dayOfWeek: 'Tuesday', displayDate: 'Tuesday, Nov 3, 2026', timeRange: '6:30 PM – 8:00 PM' },
-        { id: '2026-11-04', date: '2026-11-04', dayOfWeek: 'Wednesday', displayDate: 'Wednesday, Nov 4, 2026', timeRange: '6:30 PM – 8:00 PM' },
-        { id: '2026-11-05', date: '2026-11-05', dayOfWeek: 'Thursday', displayDate: 'Thursday, Nov 5, 2026', timeRange: '6:30 PM – 8:00 PM' }
+        { id: '2026-12-07', date: '2026-12-07', dayOfWeek: 'Monday', displayDate: 'Monday, Dec 7, 2026', timeRange: '7:30 PM – 8:30 PM' },
+        { id: '2026-12-10', date: '2026-12-10', dayOfWeek: 'Thursday', displayDate: 'Thursday, Dec 10, 2026', timeRange: '7:30 PM – 8:30 PM' }
       ],
       timeSlots: [
-        { id: '18:30', start: '6:30 PM', end: '6:45 PM', label: '6:30 PM – 6:45 PM' },
-        { id: '18:45', start: '6:45 PM', end: '7:00 PM', label: '6:45 PM – 7:00 PM' },
-        { id: '19:00', start: '7:00 PM', end: '7:15 PM', label: '7:00 PM – 7:15 PM' },
-        { id: '19:15', start: '7:15 PM', end: '7:30 PM', label: '7:15 PM – 7:30 PM' },
         { id: '19:30', start: '7:30 PM', end: '7:45 PM', label: '7:30 PM – 7:45 PM' },
-        { id: '19:45', start: '7:45 PM', end: '8:00 PM', label: '7:45 PM – 8:00 PM' }
+        { id: '19:45', start: '7:45 PM', end: '8:00 PM', label: '7:45 PM – 8:00 PM' },
+        { id: '20:00', start: '8:00 PM', end: '8:15 PM', label: '8:00 PM – 8:15 PM' },
+        { id: '20:15', start: '8:15 PM', end: '8:30 PM', label: '8:15 PM – 8:30 PM' }
       ],
       bookings: [],
-      maxSlotsPerKidPerDay: 1,
-      maxSlotsPerKid: 3,
+      maxSlotsPerKidPerDay: null,
+      maxSlotsPerKid: 2,
       maxCapacityPerSlot: 1,
       isSubmitting: false,
     };
+
+    function getBookingCacheKey() {
+      return 'tbq_cached_bookings_' + state.days.map(d => d.id).join('_');
+    }
+
+    function saveBookingsToCache(bookings) {
+      try {
+        localStorage.setItem(getBookingCacheKey(), JSON.stringify(bookings || []));
+      } catch (e) {}
+    }
 
     // Kid Colors / Avatars for quick recognition
     const KID_COLORS = {
@@ -245,13 +252,16 @@
           state.allowedKids = json.data.allowedKids || state.allowedKids;
           state.days = json.data.days || state.days;
           state.timeSlots = json.data.timeSlots || state.timeSlots;
+          const validDayIds = new Set(state.days.map(d => d.id));
+          const validSlotIds = new Set(state.timeSlots.map(s => s.id));
           if (json.data.bookings && json.data.bookings.length > 0) {
             state.bookings = json.data.bookings;
-            try { localStorage.setItem('tbq_cached_bookings', JSON.stringify(json.data.bookings)); } catch (e) {}
+            saveBookingsToCache(json.data.bookings);
           } else {
-            // Check if this browser has cached bookings to protect against restart wipes
+            // Check if this browser has cached bookings for this schedule to protect against restart wipes
             try {
-              const cached = JSON.parse(localStorage.getItem('tbq_cached_bookings') || '[]');
+              const cached = JSON.parse(localStorage.getItem(getBookingCacheKey()) || '[]')
+                .filter(b => b && validDayIds.has(b.dayId) && validSlotIds.has(b.slotId));
               if (cached && cached.length > 0) {
                 state.bookings = cached;
                 syncCachedBookingsToServer(cached);
@@ -263,8 +273,8 @@
             }
           }
 
-          state.maxSlotsPerKidPerDay = json.data.maxSlotsPerKidPerDay || 1;
-          state.maxSlotsPerKid = json.data.maxSlotsPerKid || 3;
+          state.maxSlotsPerKidPerDay = json.data.maxSlotsPerKidPerDay ?? null;
+          state.maxSlotsPerKid = json.data.maxSlotsPerKid || 2;
           state.maxCapacityPerSlot = json.data.maxCapacityPerSlot || 1;
 
           // If current selected kid is no longer allowed, reset to null
@@ -408,10 +418,12 @@
             <!-- Selected / Booked Tag -->
             ${
               isSelected 
-                ? '<span class="text-[9px] font-black text-emerald-700 mt-0.5">✓ Selected</span>'
-                : (kidBookingsCount > 0 
-                    ? `<span class="text-[9px] font-bold text-slate-500 mt-0.5">${kidBookingsCount} booked</span>` 
-                    : '<span class="text-[9px] text-slate-400 mt-0.5">0 booked</span>')
+                ? `<span class="text-[9px] font-black text-emerald-700 mt-0.5">✓ Selected (${kidBookingsCount}/${state.maxSlotsPerKid})</span>`
+                : (kidBookingsCount >= state.maxSlotsPerKid
+                    ? `<span class="text-[9px] font-bold text-amber-700 mt-0.5">${kidBookingsCount}/${state.maxSlotsPerKid} max</span>`
+                    : (kidBookingsCount > 0 
+                        ? `<span class="text-[9px] font-bold text-slate-600 mt-0.5">${kidBookingsCount}/${state.maxSlotsPerKid} booked</span>` 
+                        : `<span class="text-[9px] text-slate-400 mt-0.5">0/${state.maxSlotsPerKid} booked</span>`))
             }
           </button>
         `;
@@ -434,7 +446,7 @@
       banner.classList.remove('hidden');
 
       const totalBookings = state.bookings.length;
-      const totalPossible = state.days.length * state.timeSlots.length; // 18
+      const totalPossible = state.days.length * state.timeSlots.length;
       const openSlots = Math.max(0, totalPossible - totalBookings);
 
       // Group bookings by quizzer
@@ -504,7 +516,7 @@
             ${
               bookedChips.length > 0 
                 ? bookedChips.join(' ') 
-                : '<span class="text-xs text-slate-400 italic">No slots booked yet. All 18 slots are currently open!</span>'
+                : `<span class="text-xs text-slate-400 italic">No slots booked yet. All ${totalPossible} slots are currently open!</span>`
             }
           </div>
         </div>
@@ -529,15 +541,21 @@
       const kidBookings = state.bookings.filter(b => b.kidName.toLowerCase() === state.selectedKid.toLowerCase());
       const count = kidBookings.length;
 
+      const remaining = Math.max(0, state.maxSlotsPerKid - count);
+
       if (count === 0) {
-        hintEl.textContent = 'Tap any open slot below to book your 1:1 coaching session (limit 1 slot per day).';
+        hintEl.textContent = `Tap any open slot below to book your 1:1 coaching session (max ${state.maxSlotsPerKid} slots total across any day).`;
       } else {
         const daysList = kidBookings.map(b => {
           const d = state.days.find(x => x.id === b.dayId);
           const s = state.timeSlots.find(x => x.id === b.slotId);
           return `${d ? d.dayOfWeek : b.dayId} (${s ? s.start : b.slotId})`;
         }).join(', ');
-        hintEl.textContent = `You have ${count} slot${count === 1 ? '' : 's'} booked: ${daysList}. Limit: 1 slot per day.`;
+        if (remaining > 0) {
+          hintEl.textContent = `You have ${count} of ${state.maxSlotsPerKid} slots booked: ${daysList}. You can book ${remaining} more slot${remaining === 1 ? '' : 's'} on either day.`;
+        } else {
+          hintEl.textContent = `You have reached the max of ${state.maxSlotsPerKid} slots: ${daysList}. Cancel a slot if you want to switch times.`;
+        }
       }
 
       // Render chips for current bookings
@@ -563,16 +581,17 @@
       }
     }
 
-    // Render Tab Buttons (With live booking counters and "All 3 Days" view)
+    // Render Tab Buttons (With live booking counters and "All Days" view)
     function renderTabs() {
       const container = document.getElementById('day-switcher-container');
       if (!container) return;
 
+      const totalPossibleAll = state.days.length * state.timeSlots.length;
       const tabs = [
         ...state.days.map(d => {
           const dayBookings = state.bookings.filter(b => b.dayId === d.id);
           const bookedCount = dayBookings.length;
-          const totalSlots = state.timeSlots.length; // 6
+          const totalSlots = state.timeSlots.length;
           const isFull = (bookedCount >= totalSlots);
           const isActive = (state.activeDayId === d.id);
 
@@ -590,8 +609,8 @@
         }),
         {
           id: 'all',
-          label: `📋 All 3 Days`,
-          countLabel: `${state.bookings.length}/18 Booked`,
+          label: state.days.length === 2 ? `📋 Both Days` : `📋 All ${state.days.length} Days`,
+          countLabel: `${state.bookings.length}/${totalPossibleAll} Booked`,
           isActive: (state.activeDayId === 'all'),
           badgeClass: 'bg-indigo-100 text-indigo-900 font-black'
         }
@@ -616,13 +635,15 @@
       }).join('');
     }
 
-    // Render Slots Content (Single day or All 3 Days view)
+    // Render Slots Content (Single day or All Days view)
     function renderDayContent() {
       const container = document.getElementById('slots-view-container');
       if (!container) return;
 
+      const slotsPerDay = state.timeSlots.length;
+
       if (state.activeDayId === 'all') {
-        // Render all 3 days stacked
+        // Render all days stacked
         let allHtml = '';
         state.days.forEach(day => {
           const dayBookings = state.bookings.filter(b => b.dayId === day.id);
@@ -631,11 +652,11 @@
               <div class="flex items-center justify-between px-1">
                 <h3 class="text-xs font-black text-slate-700 uppercase tracking-wider flex items-center gap-2">
                   <span>📅 ${day.displayDate}</span>
-                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-800">
-                    ${dayBookings.length}/6 Booked
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${dayBookings.length >= slotsPerDay ? 'bg-rose-100 text-rose-800' : 'bg-slate-200 text-slate-800'}">
+                    ${dayBookings.length}/${slotsPerDay} Booked
                   </span>
                 </h3>
-                <span class="text-[11px] text-slate-400 font-medium">${day.timeRange}</span>
+                <span class="text-[11px] text-slate-400 font-medium">${day.timeRange} • Max ${state.maxSlotsPerKid} Slots Total</span>
               </div>
               <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                 ${buildSlotsHtmlForDay(day)}
@@ -654,11 +675,11 @@
             <div class="flex items-center justify-between px-1">
               <h3 class="text-xs font-black text-slate-700 uppercase tracking-wider flex items-center gap-2" id="active-day-heading">
                 <span>📅 ${day.displayDate}</span>
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${dayBookings.length >= 6 ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}">
-                  ${dayBookings.length}/6 Booked
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${dayBookings.length >= slotsPerDay ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}">
+                  ${dayBookings.length}/${slotsPerDay} Booked
                 </span>
               </h3>
-              <span class="text-[11px] text-slate-400 font-medium">${day.timeRange} • 1 Slot/Day Limit</span>
+              <span class="text-[11px] text-slate-400 font-medium">${day.timeRange} • Max ${state.maxSlotsPerKid} Slots Total</span>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5" id="slots-grid">
               ${buildSlotsHtmlForDay(day)}
@@ -668,12 +689,15 @@
       }
     }
 
-    // Build the 6 slot cards HTML for a specific day
+    // Build slot cards HTML for a specific day
     function buildSlotsHtmlForDay(day) {
       const dayBookings = state.bookings.filter(b => b.dayId === day.id);
-      const activeKidDayBooked = state.selectedKid 
-        ? state.bookings.some(b => b.dayId === day.id && b.kidName.toLowerCase() === state.selectedKid.toLowerCase())
-        : false;
+      const activeKidTotalBooked = state.selectedKid
+        ? state.bookings.filter(b => b.kidName.toLowerCase() === state.selectedKid.toLowerCase()).length
+        : 0;
+      const activeKidReachedMax = !!(state.selectedKid && activeKidTotalBooked >= state.maxSlotsPerKid);
+      const activeKidDayLimitReached = !!(state.selectedKid && state.maxSlotsPerKidPerDay &&
+        dayBookings.filter(b => b.kidName.toLowerCase() === state.selectedKid.toLowerCase()).length >= state.maxSlotsPerKidPerDay);
 
       let slotsHtml = '';
 
@@ -771,15 +795,26 @@
               <span>Tap Quizzer Name Above to Book</span>
             </button>
           `;
-        } else if (activeKidDayBooked) {
+        } else if (activeKidReachedMax) {
           actionBtn = `
             <button 
               type="button"
               disabled 
               class="w-full text-xs font-bold py-2 px-3 rounded-xl bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed"
-              title="${state.selectedKid} already has a slot booked for ${day.dayOfWeek} (limit: 1 slot per day)."
+              title="${state.selectedKid} has already reached the max of ${state.maxSlotsPerKid} slots across all days."
             >
-              Already Booked on ${day.dayOfWeek} (${state.selectedKid})
+              Max ${state.maxSlotsPerKid} Slots Reached (${state.selectedKid})
+            </button>
+          `;
+        } else if (activeKidDayLimitReached) {
+          actionBtn = `
+            <button 
+              type="button"
+              disabled 
+              class="w-full text-xs font-bold py-2 px-3 rounded-xl bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed"
+              title="${state.selectedKid} already reached the daily limit for ${day.dayOfWeek}."
+            >
+              Daily Limit Reached on ${day.dayOfWeek} (${state.selectedKid})
             </button>
           `;
         } else {
@@ -838,6 +873,7 @@
         const json = await res.json();
         if (json.success) {
           state.bookings = json.data.bookings || [];
+          saveBookingsToCache(state.bookings);
           renderAll();
           showToast(`🎉 Slot booked for ${kidName} and saved to database!`, 'success');
         } else {
@@ -866,6 +902,7 @@
         const json = await res.json();
         if (json.success) {
           state.bookings = json.data.bookings || [];
+          saveBookingsToCache(state.bookings);
           renderAll();
           showToast('🗑️ Slot booking canceled.', 'info');
         } else {
