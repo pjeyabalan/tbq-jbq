@@ -56,7 +56,7 @@
             <span>1:1 Coaching Drills</span>
             <span class="text-[10px] font-bold bg-amber-400 text-slate-950 px-1.5 py-0.2 rounded-full">Mark 1–5</span>
           </h1>
-          <p class="text-[10px] text-slate-400 font-medium" id="header-schedule-summary">Mon Dec 7 &amp; Thu Dec 10 • 7:30 PM – 8:30 PM • 2 Coaches / Slot • Max 2 Slots Total</p>
+          <p class="text-[10px] text-slate-400 font-medium" id="header-schedule-summary">Mon Dec 14 (1 Coach) &amp; Thu Dec 17 (2 Coaches) • 7:30 PM – 8:30 PM • Max 2 Slots Total</p>
         </div>
       </div>
 
@@ -186,11 +186,11 @@
     // State
     const state = {
       selectedKid: null, // Defaults to null: viewing mode / stay outside
-      activeDayId: '2026-12-07',
+      activeDayId: '2026-12-14',
       allowedKids: ['Isabelle', 'Ameil', 'Noah', 'Deewana', 'Hosanna', 'Jade', 'Prakash'],
       days: [
-        { id: '2026-12-07', date: '2026-12-07', dayOfWeek: 'Monday', displayDate: 'Monday, Dec 7, 2026', timeRange: '7:30 PM – 8:30 PM' },
-        { id: '2026-12-10', date: '2026-12-10', dayOfWeek: 'Thursday', displayDate: 'Thursday, Dec 10, 2026', timeRange: '7:30 PM – 8:30 PM' }
+        { id: '2026-12-14', date: '2026-12-14', dayOfWeek: 'Monday', displayDate: 'Monday, Dec 14, 2026', timeRange: '7:30 PM – 8:30 PM', maxCapacityPerSlot: 1 },
+        { id: '2026-12-17', date: '2026-12-17', dayOfWeek: 'Thursday', displayDate: 'Thursday, Dec 17, 2026', timeRange: '7:30 PM – 8:30 PM', maxCapacityPerSlot: 2 }
       ],
       timeSlots: [
         { id: '19:30', start: '7:30 PM', end: '7:45 PM', label: '7:30 PM – 7:45 PM' },
@@ -204,6 +204,10 @@
       maxCapacityPerSlot: 2,
       isSubmitting: false,
     };
+
+    function getDaySlotCapacity(day) {
+      return (day && day.maxCapacityPerSlot) || state.maxCapacityPerSlot || 1;
+    }
 
     function getBookingCacheKey() {
       return 'tbq_cached_bookings_' + state.days.map(d => d.id).join('_');
@@ -445,9 +449,8 @@
 
       banner.classList.remove('hidden');
 
-      const cap = state.maxCapacityPerSlot || 2;
       const totalBookings = state.bookings.length;
-      const totalPossible = state.days.length * state.timeSlots.length * cap;
+      const totalPossible = state.days.reduce((sum, d) => sum + state.timeSlots.length * getDaySlotCapacity(d), 0);
       const openSlots = Math.max(0, totalPossible - totalBookings);
 
       // Group bookings by quizzer
@@ -517,7 +520,7 @@
             ${
               bookedChips.length > 0 
                 ? bookedChips.join(' ') 
-                : `<span class="text-xs text-slate-400 italic">No slots booked yet. All ${totalPossible} spots (${cap} coaches per slot) are currently open!</span>`
+                : `<span class="text-xs text-slate-400 italic">No slots booked yet. All ${totalPossible} spots are currently open!</span>`
             }
           </div>
         </div>
@@ -587,13 +590,12 @@
       const container = document.getElementById('day-switcher-container');
       if (!container) return;
 
-      const cap = state.maxCapacityPerSlot || 2;
-      const totalPossibleAll = state.days.length * state.timeSlots.length * cap;
+      const totalPossibleAll = state.days.reduce((sum, d) => sum + state.timeSlots.length * getDaySlotCapacity(d), 0);
       const tabs = [
         ...state.days.map(d => {
           const dayBookings = state.bookings.filter(b => b.dayId === d.id);
           const bookedCount = dayBookings.length;
-          const totalSlots = state.timeSlots.length * cap;
+          const totalSlots = state.timeSlots.length * getDaySlotCapacity(d);
           const isFull = (bookedCount >= totalSlots);
           const isActive = (state.activeDayId === d.id);
 
@@ -642,13 +644,12 @@
       const container = document.getElementById('slots-view-container');
       if (!container) return;
 
-      const cap = state.maxCapacityPerSlot || 2;
-      const spotsPerDay = state.timeSlots.length * cap;
-
       if (state.activeDayId === 'all') {
         // Render all days stacked
         let allHtml = '';
         state.days.forEach(day => {
+          const dayCap = getDaySlotCapacity(day);
+          const spotsPerDay = state.timeSlots.length * dayCap;
           const dayBookings = state.bookings.filter(b => b.dayId === day.id);
           allHtml += `
             <div class="space-y-2.5 pt-2">
@@ -659,7 +660,7 @@
                     ${dayBookings.length}/${spotsPerDay} Booked
                   </span>
                 </h3>
-                <span class="text-[11px] text-slate-400 font-medium">${day.timeRange} • ${cap} Coaches/Slot • Max ${state.maxSlotsPerKid} Slots Total</span>
+                <span class="text-[11px] text-slate-400 font-medium">${day.timeRange} • ${dayCap} ${dayCap === 1 ? 'Coach' : 'Coaches'}/Slot • Max ${state.maxSlotsPerKid} Slots Total</span>
               </div>
               <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                 ${buildSlotsHtmlForDay(day)}
@@ -671,6 +672,8 @@
       } else {
         // Render selected single day
         const day = state.days.find(d => d.id === state.activeDayId) || state.days[0];
+        const dayCap = getDaySlotCapacity(day);
+        const spotsPerDay = state.timeSlots.length * dayCap;
         const dayBookings = state.bookings.filter(b => b.dayId === day.id);
 
         container.innerHTML = `
@@ -682,7 +685,7 @@
                   ${dayBookings.length}/${spotsPerDay} Booked
                 </span>
               </h3>
-              <span class="text-[11px] text-slate-400 font-medium">${day.timeRange} • ${cap} Coaches/Slot • Max ${state.maxSlotsPerKid} Slots Total</span>
+              <span class="text-[11px] text-slate-400 font-medium">${day.timeRange} • ${dayCap} ${dayCap === 1 ? 'Coach' : 'Coaches'}/Slot • Max ${state.maxSlotsPerKid} Slots Total</span>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5" id="slots-grid">
               ${buildSlotsHtmlForDay(day)}
@@ -694,7 +697,7 @@
 
     // Build slot cards HTML for a specific day
     function buildSlotsHtmlForDay(day) {
-      const cap = state.maxCapacityPerSlot || 2;
+      const cap = getDaySlotCapacity(day);
       const dayBookings = state.bookings.filter(b => b.dayId === day.id);
       const activeKidTotalBooked = state.selectedKid
         ? state.bookings.filter(b => b.kidName.toLowerCase() === state.selectedKid.toLowerCase()).length
@@ -716,14 +719,18 @@
         const isMyBooking = !!myBooking;
 
         let cardBg = 'bg-white border-slate-200 hover:border-emerald-300';
-        let capacityBadge = `<span class="bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-black px-2 py-0.5 rounded-full">🟢 ${spotsLeft} Spots Open (0/${cap})</span>`;
+        let capacityBadge = cap === 1
+          ? `<span class="bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-black px-2 py-0.5 rounded-full">🟢 Open Slot (0/1)</span>`
+          : `<span class="bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-black px-2 py-0.5 rounded-full">🟢 ${spotsLeft} Spots Open (0/${cap})</span>`;
 
         if (bookedCount > 0 && !isFull) {
           cardBg = 'bg-white border-amber-200 hover:border-emerald-300';
           capacityBadge = `<span class="bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-black px-2 py-0.5 rounded-full">🟡 ${spotsLeft} Spot Left (${bookedCount}/${cap})</span>`;
         } else if (isFull) {
           cardBg = 'bg-slate-50/90 border-slate-300';
-          capacityBadge = `<span class="bg-slate-200 text-slate-700 border border-slate-300 text-[10px] font-bold px-2 py-0.5 rounded-full">🔴 Full (${bookedCount}/${cap})</span>`;
+          capacityBadge = cap === 1
+            ? `<span class="bg-slate-200 text-slate-700 border border-slate-300 text-[10px] font-bold px-2 py-0.5 rounded-full">🔴 Booked (1/1)</span>`
+            : `<span class="bg-slate-200 text-slate-700 border border-slate-300 text-[10px] font-bold px-2 py-0.5 rounded-full">🔴 Full (${bookedCount}/${cap})</span>`;
         }
 
         if (isMyBooking) {

@@ -643,18 +643,20 @@ const DEFAULT_BOOKING_DATA = {
   maxCapacityPerSlot: 2, // Up to 2 bookings per slot (2 coaches available)
   days: [
     {
-      id: '2026-12-07',
-      date: '2026-12-07',
+      id: '2026-12-14',
+      date: '2026-12-14',
       dayOfWeek: 'Monday',
-      displayDate: 'Monday, Dec 7, 2026',
-      timeRange: '7:30 PM – 8:30 PM'
+      displayDate: 'Monday, Dec 14, 2026',
+      timeRange: '7:30 PM – 8:30 PM',
+      maxCapacityPerSlot: 1 // 1 coach available on Monday
     },
     {
-      id: '2026-12-10',
-      date: '2026-12-10',
+      id: '2026-12-17',
+      date: '2026-12-17',
       dayOfWeek: 'Thursday',
-      displayDate: 'Thursday, Dec 10, 2026',
-      timeRange: '7:30 PM – 8:30 PM'
+      displayDate: 'Thursday, Dec 17, 2026',
+      timeRange: '7:30 PM – 8:30 PM',
+      maxCapacityPerSlot: 2 // 2 coaches available on Thursday
     }
   ],
   timeSlots: [
@@ -3169,12 +3171,13 @@ app.post('/api/bookings/book', async (req, res) => {
     }
   }
 
-  // Check slot capacity (up to maxCapacityPerSlot quizzers per slot, e.g. 2 coaches)
+  // Check slot capacity (uses day-specific coach count if configured, else global maxCapacityPerSlot)
+  const slotCapacity = matchedDay.maxCapacityPerSlot || bookingData.maxCapacityPerSlot || 1;
   const slotBookings = bookingData.bookings.filter(b => b.dayId === dayId && b.slotId === slotId);
-  if (slotBookings.length >= bookingData.maxCapacityPerSlot) {
+  if (slotBookings.length >= slotCapacity) {
     return res.status(400).json({ 
       success: false, 
-      error: `This slot is full (${slotBookings.length}/${bookingData.maxCapacityPerSlot} booked). Please choose another open time slot.` 
+      error: `This slot is full (${slotBookings.length}/${slotCapacity} booked). Please choose another open time slot.` 
     });
   }
 
